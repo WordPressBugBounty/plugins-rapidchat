@@ -17,6 +17,7 @@
 		timer: null,
 		soundEnabled: true,
 		currentFilter: 'all',
+		stickyUnread: {},
 		cannedResponses: [],
 		pendingAttachment: null,
 		pendingSeq: 0,
@@ -564,7 +565,7 @@
 	}
 
 	function loadConversations() {
-		return post('rapidchat_admin_conversations_user', { filter: state.currentFilter }).done(function (response) {
+		return post('rapidchat_admin_conversations_user', { filter: state.currentFilter, keep: stickyKeep() }).done(function (response) {
 			if (isError(response)) {
 				return;
 			}
@@ -906,7 +907,8 @@
 			since_id: state.lastMessageId,
 			fingerprint: state.fingerprint,
 			typing: state.isTyping ? 1 : 0,
-			filter: state.currentFilter || 'all'
+			filter: state.currentFilter || 'all',
+			keep: stickyKeep()
 		}).done(function (response) {
 			if (!response || !response.success) {
 				return;
@@ -924,6 +926,10 @@
 				filterUsers();
 			}
 			state.fingerprint = data.fingerprint || '';
+
+			if (typeof data.unread_total !== 'undefined' && typeof window.rapidchatSetMenuCount === 'function') {
+				window.rapidchatSetMenuCount(data.unread_total);
+			}
 
 			if (gen !== state.renderGen) {
 				schedulePoll(0);
@@ -969,6 +975,10 @@
 		});
 	}
 
+	function stickyKeep() {
+		return state.currentFilter === 'unread' ? Object.keys(state.stickyUnread).join(',') : '';
+	}
+
 	function filterUsers() {
 		var filter = $.trim($('#user-search').val() || '').toLowerCase();
 		var headings = '.chat-widget-users, .chat-widget-users-unassigned, .chat-widget-users-unread';
@@ -983,6 +993,7 @@
 			var isClosed = $(this).attr('data-is-closed') === '1' || $(this).hasClass('rc-row-closed');
 			var isMine = $(this).attr('data-mine') === '1';
 			var isQueued = $(this).attr('data-queued') === '1';
+			var rowId = String($(this).attr('data-id') || '');
 
 			if (isUnread) {
 				unreadTotal++;
@@ -992,7 +1003,10 @@
 			var tabHit = true;
 
 			if (state.currentFilter === 'unread') {
-				tabHit = isUnread;
+				if (isUnread && rowId) {
+					state.stickyUnread[rowId] = true;
+				}
+				tabHit = isUnread || !!state.stickyUnread[rowId];
 			} else if (state.currentFilter === 'mine') {
 				tabHit = isMine && !isClosed;
 			} else if (state.currentFilter === 'queued') {
@@ -1135,6 +1149,7 @@
 				$('.rc-filter-tab').removeClass('active');
 				$(this).addClass('active');
 				state.currentFilter = $(this).data('filter') || 'all';
+				state.stickyUnread = {};
 				filterUsers();
 				state.fingerprint = '';
 				loadConversations();

@@ -108,6 +108,12 @@ function rapidchat_conversation_find_or_create(array $args) {
 		}
 	}
 
+	// Where the chat came from: the website widget, or a channel an integration adds (e.g. WhatsApp).
+	$source = isset($args['source']) ? sanitize_key((string) $args['source']) : 'chat';
+	if (!in_array($source, (array) rapidchat_filter('conversation_sources', array('chat')), true)) {
+		$source = 'chat';
+	}
+
 	$now = current_time('mysql');
 
 	$inserted = $wpdb->insert(
@@ -122,8 +128,9 @@ function rapidchat_conversation_find_or_create(array $args) {
 			'custom_fields'       => wp_json_encode($custom_fields),
 			'submit_date'         => $now,
 			'last_activity'       => $now,
+			'source'              => $source,
 		),
-		array('%d', '%d', '%s', '%s', '%d', '%d', '%s', '%s', '%s')
+		array('%d', '%d', '%s', '%s', '%d', '%d', '%s', '%s', '%s', '%s')
 	);
 
 	if (!$inserted) {
@@ -181,10 +188,15 @@ function rapidchat_conversation_find_or_create(array $args) {
 		array(
 			'conversation_id' => $conversation_id,
 			'account_id'      => $actor_id,
-			'msg'             => sprintf(
-				"Name: %s\nEmail: %s",
-				isset($actor['full_name']) ? $actor['full_name'] : '',
-				isset($actor['email']) ? $actor['email'] : ''
+			'msg'             => (string) rapidchat_filter(
+				'conversation_intro',
+				sprintf(
+					"Name: %s\nEmail: %s",
+					isset($actor['full_name']) ? $actor['full_name'] : '',
+					isset($actor['email']) ? $actor['email'] : ''
+				),
+				$actor,
+				$source
 			),
 			'submit_date'     => $now,
 			'is_read'         => 0,

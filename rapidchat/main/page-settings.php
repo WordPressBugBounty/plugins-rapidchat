@@ -332,6 +332,31 @@ function rapidchat_settings_tab_branding() {
 							</div>
 						</div>
 					</div>
+					<div class="rc-card">
+						<div class="rc-card-header">
+							<h3><span class="dashicons dashicons-smartphone" aria-hidden="true"></span><?php esc_html_e('WhatsApp button', 'rapidchat'); ?></h3>
+						</div>
+						<p class="rc-card-intro"><?php esc_html_e('Let visitors continue on WhatsApp instead. The button opens a wa.me link to your number; nothing is sent to WhatsApp until the visitor taps Send in their own app.', 'rapidchat'); ?></p>
+						<?php rapidchat_settings_toggle_row('rapidchat_wa_button', __('Show "Chat on WhatsApp"', 'rapidchat'), __('On the Home screen in hub mode, and below the start form in direct mode.', 'rapidchat'), (int) get_option('rapidchat_wa_button', 0) === 1); ?>
+						<div class="rc-setting-row">
+							<div class="rc-setting-row-left">
+								<label class="rc-setting-label" for="rc-wa-button-number"><?php esc_html_e('WhatsApp number', 'rapidchat'); ?></label>
+								<p class="rc-setting-desc"><?php esc_html_e('With country code, digits only, e.g. 919876543210.', 'rapidchat'); ?></p>
+							</div>
+							<div class="rc-setting-row-control">
+								<input type="text" id="rc-wa-button-number" name="rapidchat_wa_button_number" inputmode="numeric" maxlength="16" class="regular-text" value="<?php echo esc_attr(get_option('rapidchat_wa_button_number', '')); ?>" placeholder="919876543210">
+							</div>
+						</div>
+						<div class="rc-setting-row">
+							<div class="rc-setting-row-left">
+								<label class="rc-setting-label" for="rc-wa-button-text"><?php esc_html_e('Pre-filled message', 'rapidchat'); ?></label>
+								<p class="rc-setting-desc"><?php esc_html_e('Optional. Typed into the visitor\'s WhatsApp for them to send.', 'rapidchat'); ?></p>
+							</div>
+							<div class="rc-setting-row-control">
+								<input type="text" id="rc-wa-button-text" name="rapidchat_wa_button_text" maxlength="200" class="regular-text" value="<?php echo esc_attr(rapidchat_decode_emoji_option(get_option('rapidchat_wa_button_text', ''))); ?>" placeholder="<?php esc_attr_e('Hi! I have a question.', 'rapidchat'); ?>">
+							</div>
+						</div>
+					</div>
 				</form>
 			</div>
 
@@ -374,6 +399,15 @@ function rapidchat_settings_tab_branding() {
 										<div class="rc-mockup-card-arrow">&rsaquo;</div>
 									</div>
 
+									<div class="rc-mockup-action-card rc-mockup-wa-card" style="<?php echo rapidchat_widget_whatsapp_link() !== '' ? '' : 'display:none;'; ?>">
+										<div class="rc-mockup-card-icon rc-mockup-wa-icon"><?php echo wp_kses(rapidchat_whatsapp_icon(18), rapidchat_kses_allowed()); ?></div>
+										<div class="rc-mockup-card-text">
+											<div class="rc-mockup-card-title"><?php esc_html_e('Chat on WhatsApp', 'rapidchat'); ?></div>
+											<div class="rc-mockup-card-sub"><?php esc_html_e('Continue in the WhatsApp app', 'rapidchat'); ?></div>
+										</div>
+										<div class="rc-mockup-card-arrow">&rsaquo;</div>
+									</div>
+
 									<div class="rc-mockup-faqs-preview" id="rc-mockup-faqs-preview" style="<?php echo $show_home_faqs ? '' : 'display:none;'; ?>">
 										<div class="rc-mockup-faq-title"><?php esc_html_e('Frequently Asked Questions', 'rapidchat'); ?></div>
 										<div class="rc-mockup-faq-item">
@@ -395,6 +429,10 @@ function rapidchat_settings_tab_branding() {
 										<div class="rc-mockup-msg rc-msg-visitor">
 											<span><?php esc_html_e('I have a question about pricing.', 'rapidchat'); ?></span>
 										</div>
+									</div>
+									<div class="rc-mockup-wa-link" style="<?php echo rapidchat_widget_whatsapp_link() !== '' ? '' : 'display:none;'; ?>">
+										<?php echo wp_kses(rapidchat_whatsapp_icon(14), rapidchat_kses_allowed()); ?>
+										<span><?php esc_html_e('Prefer WhatsApp? Chat with us there', 'rapidchat'); ?></span>
 									</div>
 								</div>
 							</div>
@@ -725,6 +763,14 @@ function rapidchat_handle_settings_save() {
 			}
 		}
 		update_option('rapidchat_auto_display', isset($_POST['rapidchat_auto_display']) ? 1 : 0);
+
+		update_option('rapidchat_wa_button', isset($_POST['rapidchat_wa_button']) ? 1 : 0);
+		if (isset($_POST['rapidchat_wa_button_number'])) {
+			update_option('rapidchat_wa_button_number', substr(preg_replace('/\D/', '', sanitize_text_field(wp_unslash($_POST['rapidchat_wa_button_number']))), 0, 15));
+		}
+		if (isset($_POST['rapidchat_wa_button_text'])) {
+			update_option('rapidchat_wa_button_text', rapidchat_encode_emoji_option(mb_substr(sanitize_text_field(wp_unslash($_POST['rapidchat_wa_button_text'])), 0, 200)));
+		}
 
 		update_option('rapidchat_prechat_show_message', isset($_POST['rapidchat_prechat_show_message']) ? 1 : 0);
 		update_option('rapidchat_prechat_require_message', isset($_POST['rapidchat_prechat_require_message']) ? 1 : 0);

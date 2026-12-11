@@ -109,6 +109,12 @@ function rapidchat_message_create(array $args) {
 		);
 	}
 
+	/** Lets a channel integration refuse a message before it is saved (return a WP_Error). */
+	$veto = rapidchat_filter('pre_save_message', null, $conversation_id, $actor, $msg_type, $is_operator);
+	if (is_wp_error($veto)) {
+		return $veto;
+	}
+
 	if ($is_operator) {
 		if (!rapidchat_operator_can($msg_type === 'note' ? 'note' : 'reply', $conversation_id, $actor)) {
 			return new WP_Error(

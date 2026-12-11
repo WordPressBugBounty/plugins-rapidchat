@@ -29,6 +29,7 @@ function rapidchat_poll_params_from_post($nonce_action) {
 		'since_id'        => isset($_POST['since_id']) ? (int) $_POST['since_id'] : 0,
 		'fingerprint'     => isset($_POST['fingerprint']) ? sanitize_text_field(wp_unslash($_POST['fingerprint'])) : '',
 		'filter'          => isset($_POST['filter']) ? sanitize_text_field(wp_unslash($_POST['filter'])) : 'all',
+		'keep'            => isset($_POST['keep']) ? sanitize_text_field(wp_unslash($_POST['keep'])) : '',
 		'typing'          => !empty($_POST['typing']),
 		'peek'            => isset($_POST['peek']) ? sanitize_text_field(wp_unslash($_POST['peek'])) : '',
 	);
@@ -141,8 +142,12 @@ function rapidchat_build_poll_response(array $account, $is_operator, array $para
 
 	if ($fingerprint !== $client_fp) {
 		$response['list'] = $is_operator
-			? rapidchat_render_admin_conversations($account, $filter)
+			? rapidchat_render_admin_conversations($account, $filter, rapidchat_keep_ids_from_request(isset($params['keep']) ? $params['keep'] : ''))
 			: rapidchat_render_guest_conversations($account_id);
+		if ($is_operator) {
+			// The unread count is part of the fingerprint, so it is only recounted when the list changes.
+			$response['unread_total'] = rapidchat_unread_conversation_count($account_id);
+		}
 	}
 
 	$response['next_delay'] = rapidchat_next_delay($latest_activity, !empty($response['messages']));
@@ -157,7 +162,6 @@ function rapidchat_list_fingerprint($account_id, $is_operator, $filter = 'all') 
 	if ($is_operator) {
 		$visibility = rapidchat_operator_visibility($account_id);
 
-		// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- $visibility['sql'] is literal SQL with placeholders only; every value is bound by prepare().
 		$row = $wpdb->get_row($wpdb->prepare(
 			"SELECT COUNT(*) AS convos,
 					COALESCE(MAX(c.id), 0) AS max_id,
@@ -167,10 +171,13 @@ function rapidchat_list_fingerprint($account_id, $is_operator, $filter = 'all') 
 					COALESCE(SUM((SELECT COALESCE(SUM(pp.operator_id * 4 + pp.is_available), 0) FROM %i pp
 								   WHERE pp.conversation_id = c.id AND pp.is_available IN (0, 3))), 0) AS assignments
 			 FROM %i c
-			 WHERE 1=1" . $visibility['sql'],
+			 WHERE 1=1
+			   AND (%d = 1
+					OR EXISTS (SELECT 1 FROM %i v_me WHERE v_me.conversation_id = c.id AND v_me.operator_id = %d AND v_me.is_available IN (0, 3))
+					OR (NOT EXISTS (SELECT 1 FROM %i v_h WHERE v_h.conversation_id = c.id AND v_h.is_available = 0)
+						AND (%d = 1 OR COALESCE(c.team_id, 0) = 0 OR FIND_IN_SET(c.team_id, %s) > 0)))",
 			array_merge(array($wpdb->rapidchat_messages, $wpdb->rapidchat_participants, $wpdb->rapidchat_conversations), $visibility['args'])
 		), ARRAY_A);
-		// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
 	} else {
 		$row = $wpdb->get_row($wpdb->prepare(
 			"SELECT COUNT(*) AS convos,

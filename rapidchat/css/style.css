@@ -328,7 +328,8 @@
   line-height: 1.4;
 }
 
-#rapidchat-widget .rc-start-chat-card-btn {
+#rapidchat-widget .rc-start-chat-card-btn,
+#rapidchat-widget .rc-wa-card {
   width: 100%;
   display: flex;
   align-items: center;
@@ -343,7 +344,8 @@
   transition: all 0.2s ease;
 }
 
-#rapidchat-widget .rc-start-chat-card-btn:hover {
+#rapidchat-widget .rc-start-chat-card-btn:hover,
+#rapidchat-widget .rc-wa-card:hover {
   border-color: var(--rc-primary-light);
   transform: translateY(-2px);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
@@ -1435,4 +1437,34 @@
 }
 
 /* Search Icon */
+
+/* "Chat on WhatsApp" (wa.me link) */
+#rapidchat-widget .rc-wa-card {
+  margin-top: 10px;
+  color: inherit;
+  text-decoration: none;
+  box-sizing: border-box;
+}
+#rapidchat-widget .rc-wa-card:hover {
+  border-color: #25d366;
+}
+#rapidchat-widget .rc-wa-icon {
+  color: #25d366;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#rapidchat-widget .rc-wa-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 12px auto 0;
+  font-size: 13px;
+  color: #128c4b;
+  text-decoration: none;
+}
+#rapidchat-widget .rc-wa-link:hover span {
+  text-decoration: underline;
+}
 

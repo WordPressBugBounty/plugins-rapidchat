@@ -36,7 +36,9 @@ function rapidchat_admin_conversations_user() {
 
 	$filter = isset($_POST['filter']) ? sanitize_text_field(wp_unslash($_POST['filter'])) : 'all';
 
-	echo rapidchat_kses(rapidchat_render_admin_conversations($account, $filter));
+	$keep = rapidchat_keep_ids_from_request(isset($_POST['keep']) ? sanitize_text_field(wp_unslash($_POST['keep'])) : '');
+
+	echo rapidchat_kses(rapidchat_render_admin_conversations($account, $filter, $keep));
 	wp_die();
 }
 
@@ -66,25 +68,27 @@ function rapidchat_add_team_labels($rows) {
 }
 
 /** One row per conversation, filtered and ordered in the database. */
-function rapidchat_admin_conversations($operator_id, $limit = RAPIDCHAT_LIST_LIMIT, $filter = 'all') {
+/**
+ * Conversation ids from the request's "keep" list (comma separated): rows the operator opened in the
+ * Unread tab stay listed there after they are read, until the operator leaves the tab.
+ */
+function rapidchat_keep_ids_from_request($raw) {
+	$ids = array_filter(array_map('absint', explode(',', (string) $raw)));
+
+	return array_slice(array_values(array_unique($ids)), 0, 100);
+}
+
+function rapidchat_admin_conversations($operator_id, $limit = RAPIDCHAT_LIST_LIMIT, $filter = 'all', array $keep = array()) {
 	global $wpdb;
 
 	$visibility = rapidchat_operator_visibility($operator_id);
 
-	$filters = array(
-		'all'    => array('', array()),
-		'closed' => array(" AND c.state = 'closed'", array()),
-		'mine'   => array(" AND c.state = 'open' AND EXISTS (SELECT 1 FROM %i cp_mine WHERE cp_mine.conversation_id = c.id AND cp_mine.operator_id = %d AND cp_mine.is_available IN (0, 3))", array($wpdb->rapidchat_participants, (int) $operator_id)),
-		'queued' => array(" AND c.state = 'open' AND NOT EXISTS (SELECT 1 FROM %i cp_claimed WHERE cp_claimed.conversation_id = c.id AND cp_claimed.is_available = 0)", array($wpdb->rapidchat_participants)),
-		'unread' => array(' AND (SELECT COUNT(*) FROM %i um WHERE um.conversation_id = c.id AND um.is_read = 0 AND um.account_id = c.account_sender_id) > 0', array($wpdb->rapidchat_messages)),
-	);
-	list($filter_sql, $filter_args) = isset($filters[$filter]) ? $filters[$filter] : $filters['all'];
+	$filter = in_array($filter, array('all', 'closed', 'mine', 'queued', 'unread'), true) ? $filter : 'all';
 
-	// phpcs:disable WordPress.DB.PreparedSQL.NotPrepared -- $visibility['sql'] and $filter_sql are literal SQL with placeholders only; every value is bound by prepare().
 	$rows = $wpdb->get_results(
 		$wpdb->prepare(
 			"SELECT c.id, c.account_sender_id, c.account_receiver_id, c.submit_date, c.last_activity, c.state,
-					c.team_id, c.custom_fields, c.rating, c.feedback, c.closed_at,
+					c.team_id, c.source, c.custom_fields, c.rating, c.feedback, c.closed_at,
 					a.full_name  AS sender_name,   a.country  AS sender_country,
 					a2.full_name AS receiver_name, a2.country AS receiver_country,
 					lm.msg AS msg, lm.submit_date AS msg_date, lm.msg_type AS msg_type,
@@ -111,9 +115,17 @@ function rapidchat_admin_conversations($operator_id, $limit = RAPIDCHAT_LIST_LIM
 			 JOIN %i a2 ON a2.id = c.account_receiver_id
 			 LEFT JOIN %i lm
 					ON lm.id = (SELECT MAX(m2.id) FROM %i m2 WHERE m2.conversation_id = c.id)
-			 WHERE 1=1" . $visibility['sql'] . $filter_sql . '
+			 WHERE 1=1
+			   AND (%d = 1
+					OR EXISTS (SELECT 1 FROM %i v_me WHERE v_me.conversation_id = c.id AND v_me.operator_id = %d AND v_me.is_available IN (0, 3))
+					OR (NOT EXISTS (SELECT 1 FROM %i v_h WHERE v_h.conversation_id = c.id AND v_h.is_available = 0)
+						AND (%d = 1 OR COALESCE(c.team_id, 0) = 0 OR FIND_IN_SET(c.team_id, %s) > 0)))
+			   AND (%s <> 'closed' OR c.state = 'closed')
+			   AND (%s <> 'mine' OR (c.state = 'open' AND EXISTS (SELECT 1 FROM %i f_mine WHERE f_mine.conversation_id = c.id AND f_mine.operator_id = %d AND f_mine.is_available IN (0, 3))))
+			   AND (%s <> 'queued' OR (c.state = 'open' AND NOT EXISTS (SELECT 1 FROM %i f_claimed WHERE f_claimed.conversation_id = c.id AND f_claimed.is_available = 0)))
+			   AND (%s <> 'unread' OR FIND_IN_SET(c.id, %s) > 0 OR (SELECT COUNT(*) FROM %i f_um WHERE f_um.conversation_id = c.id AND f_um.is_read = 0 AND f_um.account_id = c.account_sender_id) > 0)
 			 ORDER BY COALESCE(c.last_activity, c.submit_date) DESC
-			 LIMIT %d',
+			 LIMIT %d",
 			array_merge(
 				array(
 					$wpdb->rapidchat_participants,
@@ -132,20 +144,29 @@ function rapidchat_admin_conversations($operator_id, $limit = RAPIDCHAT_LIST_LIM
 					$wpdb->rapidchat_messages,
 				),
 				$visibility['args'],
-				$filter_args,
+				array(
+					$filter,
+					$filter,
+					$wpdb->rapidchat_participants,
+					(int) $operator_id,
+					$filter,
+					$wpdb->rapidchat_participants,
+					$filter,
+					implode(',', array_map('intval', $keep)),
+					$wpdb->rapidchat_messages,
+				),
 				array((int) $limit)
 			)
 		),
 		ARRAY_A
 	);
-	// phpcs:enable WordPress.DB.PreparedSQL.NotPrepared
 
 	return rapidchat_add_team_labels((array) $rows);
 }
 
-function rapidchat_render_admin_conversations(array $account, $filter = 'all') {
+function rapidchat_render_admin_conversations(array $account, $filter = 'all', array $keep = array()) {
 	$operator_id   = (int) $account['id'];
-	$conversations = rapidchat_admin_conversations($operator_id, RAPIDCHAT_LIST_LIMIT, $filter);
+	$conversations = rapidchat_admin_conversations($operator_id, RAPIDCHAT_LIST_LIMIT, $filter, $keep);
 	$can_queue     = rapidchat_user_can('rapidchat_reply');
 	$can_assign    = rapidchat_user_can('rapidchat_assign');
 

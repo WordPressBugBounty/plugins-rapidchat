@@ -85,7 +85,12 @@
 			if (showFaqs && showHome) $('#rc-mockup-faqs-preview').show(); else $('#rc-mockup-faqs-preview').hide();
 		}
 
-		var brandTitle = $('#rc-brand-title-input').val() || 'Support Chat';
+		// Mirrors rapidchat_widget_whatsapp_link(): shown only when enabled with a plausible number.
+		var waDigits = ($('#rc-wa-button-number').val() || '').replace(/\D/g, '');
+		var showWa = $('#rc-toggle-rapidchat-wa-button').is(':checked') && waDigits.length >= 7;
+		$('.rc-mockup-wa-card, .rc-mockup-wa-link').toggle(showWa);
+
+		var brandTitle =$('#rc-brand-title-input').val() || 'Support Chat';
 		var greetingTitle = $('#rc-greeting-title-input').val() || 'Hi there 👋';
 		var greetingDesc = $('#rc-greeting-desc-input').val() || 'How can we help you today?';
 		var actionTitle = $('#rc-action-title-input').val() || 'Send us a message';
@@ -120,7 +125,8 @@
 	$(document).ready(function() {
 		$('input[name="rapidchat_widget_mode"]').on('change', updatePreview);
 
-		$('#rc-toggle-home-tab, #rc-toggle-help-tab, #rc-toggle-home-faqs').on('change', updatePreview);
+		$('#rc-toggle-home-tab, #rc-toggle-help-tab, #rc-toggle-home-faqs, #rc-toggle-rapidchat-wa-button').on('change', updatePreview);
+		$('#rc-wa-button-number').on('input change', updatePreview);
 
 		$('#rc-primary-color-picker').on('input change', function() {
 			var val = $(this).val();

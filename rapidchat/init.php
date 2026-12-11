@@ -95,6 +95,8 @@ function rapidchat_load_plugin() {
 		add_action('admin_menu', 'rapidchat_admin_menu');
 		add_action('admin_enqueue_scripts', 'rapidchat_enqueue_admin_assets');
 		add_action('admin_enqueue_scripts', 'rapidchat_menu_icon_style');
+		add_action('admin_enqueue_scripts', 'rapidchat_enqueue_menu_count_script');
+		add_filter('heartbeat_received', 'rapidchat_heartbeat_unread', 10, 2);
 		add_action('admin_init', 'rapidchat_maybe_sync_capabilities');
 
 		if (get_option('rapidchat_schema_missing')) {
@@ -318,9 +320,13 @@ function rapidchat_admin_menu() {
 	$tab_caps      = rapidchat_settings_tab_caps();
 	$settings_cap  = $settings_tabs ? $tab_caps[$settings_tabs[0]] : RAPIDCHAT_CAP_MANAGE;
 
+	rapidchat_load('data', 'auth');
+	$unread     = rapidchat_current_unread_count();
+	$menu_count = $unread === null ? '' : rapidchat_menu_count_html($unread);
+
 	add_menu_page(
 		__('RapidChat Workspace', 'rapidchat'),
-		__('RapidChat', 'rapidchat'),
+		__('RapidChat', 'rapidchat') . $menu_count,
 		'rapidchat_view',
 		'rapidchat-inbox',
 		'rapidchat_render_inbox_page',
@@ -331,7 +337,7 @@ function rapidchat_admin_menu() {
 	add_submenu_page(
 		'rapidchat-inbox',
 		__('Live Inbox', 'rapidchat'),
-		__('Live Inbox', 'rapidchat'),
+		__('Live Inbox', 'rapidchat') . $menu_count,
 		'rapidchat_view',
 		'rapidchat-inbox',
 		'rapidchat_render_inbox_page'
@@ -449,8 +455,33 @@ function rapidchat_enqueue_admin_assets($hook) {
 	do_action('rapidchat_enqueue_admin_assets', $hook);
 }
 
+/** Every admin page: Heartbeat asks for the unread count and the menu bubble follows it. */
+function rapidchat_enqueue_menu_count_script() {
+	if (!current_user_can('rapidchat_view')) {
+		return;
+	}
+
+	wp_enqueue_script('heartbeat');
+	wp_add_inline_script('heartbeat', "(function($){\n"
+		. "window.rapidchatSetMenuCount=function(n){n=parseInt(n,10)||0;$('.rc-menu-unread').each(function(){var el=$(this);el.attr('class',el.attr('class').replace(/\\bcount-\\d+\\b/,'count-'+n));el.find('.pending-count').text(n);});};\n"
+		. "$(document).on('heartbeat-send',function(e,data){data.rapidchat_unread=1;}).on('heartbeat-tick',function(e,data){if(data&&typeof data.rapidchat_unread!=='undefined'){window.rapidchatSetMenuCount(data.rapidchat_unread);}});\n"
+		. "})(jQuery);");
+}
+
+function rapidchat_heartbeat_unread($response, $data) {
+	if (!empty($data['rapidchat_unread'])) {
+		rapidchat_load('data', 'auth');
+		$count = rapidchat_current_unread_count();
+		if ($count !== null) {
+			$response['rapidchat_unread'] = $count;
+		}
+	}
+
+	return $response;
+}
+
 function rapidchat_menu_icon_style() {
-	wp_add_inline_style('admin-menu', '#toplevel_page_rapidchat-inbox .wp-menu-image img{width:20px;height:20px;padding-top:7px;opacity:1}');
+	wp_add_inline_style('admin-menu', '#toplevel_page_rapidchat-inbox .wp-menu-image img{width:20px;height:20px;padding-top:7px;opacity:1}#adminmenu .rc-menu-unread.count-0{display:none}');
 }
 
 /** Suggested text for Settings -> Privacy -> Policy Guide. */

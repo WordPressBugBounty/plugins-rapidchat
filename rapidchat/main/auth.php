@@ -351,27 +351,30 @@ function rapidchat_operator_can($action, $conversation_id, $account = null) {
 	), $conversation_id, $account);
 }
 
-/**
- * Which conversations (aliased c) $operator_id may see, as SQL made only of
- * placeholders plus the values for them.
- */
+/** Which conversations (aliased c) $operator_id may see: the values for the visibility clause below. */
 function rapidchat_operator_visibility($operator_id) {
 	global $wpdb;
 
-	if (rapidchat_user_can('rapidchat_assign')) {
-		return array('sql' => '', 'args' => array());
-	}
-
 	$team_ids = rapidchat_operator_team_ids($operator_id);
-	$in_queue = '';
-	if ($team_ids !== null) {
-		$in_queue = ' AND (COALESCE(c.team_id, 0) = 0' . ($team_ids ? ' OR c.team_id IN (' . implode(',', array_fill(0, count($team_ids), '%d')) . ')' : '') . ')';
-	}
 
+	/*
+	 * Values for the fixed visibility clause every caller writes inline (kept literal so the
+	 * query can be prepared without concatenation):
+	 *
+	 *   AND (%d = 1
+	 *        OR EXISTS (SELECT 1 FROM %i v_me WHERE v_me.conversation_id = c.id AND v_me.operator_id = %d AND v_me.is_available IN (0, 3))
+	 *        OR (NOT EXISTS (SELECT 1 FROM %i v_h WHERE v_h.conversation_id = c.id AND v_h.is_available = 0)
+	 *            AND (%d = 1 OR COALESCE(c.team_id, 0) = 0 OR FIND_IN_SET(c.team_id, %s) > 0)))
+	 */
 	return array(
-		'sql'  => ' AND (EXISTS (SELECT 1 FROM %i v_me WHERE v_me.conversation_id = c.id AND v_me.operator_id = %d AND v_me.is_available IN (0, 3))'
-			. ' OR (NOT EXISTS (SELECT 1 FROM %i v_h WHERE v_h.conversation_id = c.id AND v_h.is_available = 0)' . $in_queue . '))',
-		'args' => array_merge(array($wpdb->rapidchat_participants, (int) $operator_id, $wpdb->rapidchat_participants), (array) $team_ids),
+		'args' => array(
+			rapidchat_user_can('rapidchat_assign') ? 1 : 0,
+			$wpdb->rapidchat_participants,
+			(int) $operator_id,
+			$wpdb->rapidchat_participants,
+			$team_ids === null ? 1 : 0,
+			implode(',', (array) $team_ids),
+		),
 	);
 }
 

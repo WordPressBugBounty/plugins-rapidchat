@@ -25,6 +25,7 @@ function rapidchat_widget_html() {
 	$prechat_require_message = (int) get_option('rapidchat_prechat_require_message', 0);
 	$prechat_intro_title     = rapidchat_decode_emoji_option(get_option('rapidchat_prechat_intro_title', __('Start a conversation', 'rapidchat')));
 	$prechat_intro_text      = rapidchat_decode_emoji_option(get_option('rapidchat_prechat_intro_text', __('Tell us who you are so an agent can pick up right where you left off.', 'rapidchat')));
+	$wa_link                 = rapidchat_widget_whatsapp_link();
 	?>
 <?php do_action('rapidchat_before_widget_render'); ?>
 <div class="live-support-chat rc-position-<?php echo esc_attr($widget_pos); ?> rc-mode-<?php echo esc_attr($widget_mode); ?>" id="rapidchat-widget"
@@ -116,6 +117,16 @@ function rapidchat_widget_html() {
 						</div>
 						<span class="rc-card-arrow">&rsaquo;</span>
 					</button>
+					<?php if ($wa_link !== '') : ?>
+					<a class="rc-wa-card" href="<?php echo esc_url($wa_link); ?>" target="_blank" rel="noopener noreferrer">
+						<div class="rc-card-icon rc-wa-icon"><?php echo rapidchat_kses(rapidchat_whatsapp_icon(22)); ?></div>
+						<div class="rc-card-text">
+							<span class="rc-card-title"><?php esc_html_e('Chat on WhatsApp', 'rapidchat'); ?></span>
+							<span class="rc-card-sub"><?php esc_html_e('Continue in the WhatsApp app', 'rapidchat'); ?></span>
+						</div>
+						<span class="rc-card-arrow">&rsaquo;</span>
+					</a>
+					<?php endif; ?>
 				</div>
 
 				<?php do_action('rapidchat_widget_home_after'); ?>
@@ -157,6 +168,12 @@ function rapidchat_widget_html() {
 					<div class="msg" role="status"></div>
 					<button type="submit" class="rc-btn-primary"><?php echo $is_online ? esc_html__('Start Live Chat', 'rapidchat') : esc_html__('Send Message', 'rapidchat'); ?></button>
 				</form>
+				<?php if ($wa_link !== '' && !($show_home_tab && $widget_mode === 'hub')) : ?>
+				<a class="rc-wa-link" href="<?php echo esc_url($wa_link); ?>" target="_blank" rel="noopener noreferrer">
+					<?php echo rapidchat_kses(rapidchat_whatsapp_icon(16)); ?>
+					<span><?php esc_html_e('Prefer WhatsApp? Chat with us there', 'rapidchat'); ?></span>
+				</a>
+				<?php endif; ?>
 			</div>
 
 			<div class="rc-tab-view rc-tab-conversations" style="display: none;">

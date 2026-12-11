@@ -4,7 +4,7 @@ Tags: live chat, chat, customer support, helpdesk, messaging
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.0
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -78,6 +78,12 @@ Developers can extend RapidChat with actions and filters, for example `rapidchat
 3. Settings.
 
 == Changelog ==
+
+= 1.0.1 =
+* [Added] "Chat on WhatsApp" button. Turn it on under Settings, add your WhatsApp number and an optional pre-filled message, and visitors can continue the chat in the WhatsApp app. The button appears on the Home screen in hub mode and below the start form in direct mode. It opens a wa.me link, so nothing goes to WhatsApp until the visitor taps Send in their own app.
+* [Added] Unread count in the WordPress admin menu. RapidChat and Live Inbox show how many conversations have customer messages nobody has read yet. It updates live on the inbox and every 15 to 60 seconds on other admin pages.
+* [Improved] A conversation opened from the Unread tab now stays in the list after it is read, until you switch to another tab.
+* [Security] Private (staff-only) notes no longer appear in the visitor's conversation list preview.
 
 = 1.0.0 =
 * Initial release.

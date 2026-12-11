@@ -53,7 +53,9 @@ function rapidchat_guest_conversations($account_id, $limit = RAPIDCHAT_LIST_LIMI
 			 JOIN %i a  ON a.id  = c.account_sender_id
 			 JOIN %i a2 ON a2.id = c.account_receiver_id
 			 LEFT JOIN %i lm
-					ON lm.id = (SELECT MAX(m2.id) FROM %i m2 WHERE m2.conversation_id = c.id)
+					ON lm.id = (SELECT MAX(m2.id) FROM %i m2
+					             WHERE m2.conversation_id = c.id
+			 				AND (m2.msg_type IS NULL OR m2.msg_type NOT IN ('note', 'system')))
 			 WHERE c.account_sender_id = %d OR c.account_receiver_id = %d
 			 ORDER BY sort_date DESC
 			 LIMIT %d",

@@ -15,7 +15,10 @@ function rapidchat_attachment_store(array $args) {
 		return new WP_Error('rapidchat_unauthorized', __('Unauthorized', 'rapidchat'), array('status' => 401));
 	}
 
-	if (!rapidchat_rate_limit('upload_' . $actor_id, 10, MINUTE_IN_SECONDS) || !rapidchat_rate_limit('upload_ip_' . rapidchat_client_ip(), 30, 10 * MINUTE_IN_SECONDS)) {
+	// A sideload is a file the server fetched itself (e.g. from a messaging API), so the request IP says nothing about the sender.
+	$sideload = !empty($args['sideload']);
+
+	if (!$sideload && (!rapidchat_rate_limit('upload_' . $actor_id, 10, MINUTE_IN_SECONDS) || !rapidchat_rate_limit('upload_ip_' . rapidchat_client_ip(), 30, 10 * MINUTE_IN_SECONDS))) {
 		return new WP_Error(
 			'rapidchat_rate_limited',
 			__('Too many uploads. Please wait a moment and try again.', 'rapidchat'),
@@ -53,14 +56,15 @@ function rapidchat_attachment_store(array $args) {
 		'txt'          => 'text/plain',
 		'doc'          => 'application/msword',
 		'docx'         => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-	));
+	), $args);
 
 	add_filter('upload_dir', 'rapidchat_attachment_upload_dir');
-	$movefile = wp_handle_upload($file, array(
+	$overrides = array(
 		'test_form'                => false,
 		'mimes'                    => $allowed_mimes,
 		'unique_filename_callback' => 'rapidchat_attachment_filename',
-	));
+	);
+	$movefile  = $sideload ? wp_handle_sideload($file, $overrides) : wp_handle_upload($file, $overrides);
 	remove_filter('upload_dir', 'rapidchat_attachment_upload_dir');
 
 	// Keep the folder from being listed on hosts with directory indexes enabled.
